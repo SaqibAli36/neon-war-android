@@ -1,26 +1,85 @@
-        - name: Install Android SDK packages
-          shell: bash
-          run: |
-            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
 
-            if [ -z "$SDKMANAGER" ]; then
-              echo "Android SDK manager not found"
-              exit 1
-            fi
+name: Build NEON WAR Android APK
 
-            echo "Using SDK Manager: $SDKMANAGER"
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
-            set +o pipefail
-            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
-            LICENSE_STATUS=$?
-            set -o pipefail
+permissions:
+  contents: read
 
-            if [ "$LICENSE_STATUS" -ne 0 ]; then
-              echo "SDK license acceptance failed"
-              exit 1
-            fi
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
-              "platform-tools" \
-              "platforms;android-36" \
-              "build-tools;36.0.0"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android SDK manager not found"
+            exit 1
+          fi
+
+          echo "Using SDK Manager: $SDKMANAGER"
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          LICENSE_STATUS=$?
+          set -o pipefail
+
+          if [ "$LICENSE_STATUS" -ne 0 ]; then
+            echo "SDK license acceptance failed"
+            exit 1
+          fi
+
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Copy Three.js locally
+        run: npm run copy:three
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Configure landscape orientation
+        run: node scripts/configure-android.js
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-war-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
