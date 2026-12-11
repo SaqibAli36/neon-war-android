@@ -1,0 +1,19 @@
+{
+  "name": "neon-war-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NEON WAR mobile 3D battle game",
+  "scripts": {
+    "copy:three": "node scripts/copy-three.js",
+    "cap:add:android": "cap add android",
+    "cap:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}
